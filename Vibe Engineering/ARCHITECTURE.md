@@ -2,8 +2,7 @@
 
 > Structural map of the codebase + always-true rules. Read this first to get oriented;
 > read [STATUS.md](STATUS.md) for current state/next steps, [DECISIONS.md](DECISIONS.md)
-> for *why* load-bearing choices were made, and the dated files in [worklogs/](worklogs/)
-> for session stories (on demand only).
+> for *why* load-bearing choices were made; session stories are in PR descriptions.
 > Product spec: `plans/{{SPEC_FILE}}`.
 > Keep this current as phases land — see Maintenance rules at the bottom.
 
@@ -58,13 +57,13 @@
 ## Conventions & gotchas
 
 > Grouped by area. Recurring traps get one bullet here the session they're discovered
-> (promote from the worklog); past ~40 bullets total, spill a group to
+> (promote from the PR's Surprises); past ~40 bullets total, spill a group to
 > `architecture/conventions-<area>.md` and leave a pointer.
 
 ### Process & scope
 
 - **Commits:** one per phase, local only. **Never push without explicit user go-ahead**
-  (sole exception once >1 collaborator: STATUS-only claim/release commits — `worklog` skill).
+  (sole exception once >1 collaborator: STATUS-only claim/release commits — `session-close` skill).
 - **One agent session per working tree.** Parallel sessions on one checkout commit each
   other's dirty files; use a git worktree for a second session.
 - **Definition of done for every feature:** happy + sad paths, loading + empty + error states,
@@ -72,7 +71,7 @@
 
 ### {{Area}}
 
-- {{gotcha}} ({{date discovered}}, worklog link)
+- {{gotcha}} ({{date discovered}}, PR link)
 
 ## Maintenance rules (for the agents that update this file)
 

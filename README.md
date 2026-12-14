@@ -2,7 +2,7 @@
 
 A reusable layout for running a codebase with AI agents (Claude Code, Codex, anything that
 reads `AGENTS.md`) across many sessions and several collaborators without the context
-rotting. The structure below is what survived ~110 real agent sessions and two audits in a
+rotting. The structure below is what survived ~120 real agent sessions and three audits in a
 production codebase.
 
 ## The idea
@@ -12,10 +12,10 @@ has exactly one home:
 
 | Question | Home | Shape |
 |---|---|---|
-| What is the state right now? | `Vibe Engineering/STATUS.md` | rewritten, never appended; ≤ 12 KB |
+| What is the state right now? | `Vibe Engineering/STATUS.md` | rewritten, never appended; ≤ 16 KB |
 | What is true regardless of date? | `Vibe Engineering/ARCHITECTURE.md` | invariants + map + conventions |
 | Why did we choose that? | `Vibe Engineering/DECISIONS.md` | append-only, newest first |
-| What happened in session N? | `Vibe Engineering/worklogs/` | one dated file per session |
+| What happened in session N? | the PR description + git | Goal / What shipped / Verification / Surprises / Next |
 | How do we do X repeatably? | `.claude/skills/*/SKILL.md` | a skill |
 
 A SessionStart hook (`.claude/hooks/session-start.sh`) extracts a **9 KB, priority-ordered
@@ -31,9 +31,8 @@ AGENTS.md                      agent rules (CLAUDE.md just imports it)
 .claude/settings.json          wires the hook for Claude Code
 .claude/hooks/session-start.sh the bootstrap extractor (also `--print` for resumed sessions)
 .claude/skills/
-  worklog/                     session protocol: claim → work → log → promote
+  session-close/               claim → work → update STATUS → promote → PR description as the record
   live-e2e-verify/             "done = seen working on a real stack": author pass + merger pass
-  persona-review/              multi-lens review before merge (+ an Invariants persona)
   session-context/             re-inject the bootstrap after resume/compaction
 .codex/hooks.json              same hook for Codex (symlink into .claude)
 .agents/skills -> .claude/skills
@@ -41,7 +40,7 @@ Vibe Engineering/
   README.md                    map of the map: what goes where, the loop
   STATUS.md / ARCHITECTURE.md / DECISIONS.md   skeletons with the hook's anchor headings
   decisions/INDEX.md           one row per decision (date, area, status, summary) — the hook's inventory
-  plans/  reference/  worklogs/INDEX.md
+  plans/  reference/
 docs/ONBOARDING.md             access model, local setup, agent tooling (Codex trust steps)
 scripts/ve-check.sh            lint: anchors, budgets, truncation, decision titles, index coverage
 install.sh                     fills {{PROJECT}}/{{OWNER}}/{{DATE}} — in-place or into another repo
@@ -89,13 +88,13 @@ Code session should show five `===` sections.
 1. **Claim before working** (Active work row). Solo: a local commit. Team: a STATUS-only
    `status: claim` push, the one push that needs no go-ahead.
 2. **Never push without a go-ahead.** One local commit per phase.
-3. **Promote, don't pile.** At session end, every durable fact leaves the worklog for its
-   home. Narrative never enters STATUS or ARCHITECTURE.
+3. **Promote, don't pile.** At session end, every durable fact goes to its one home; the
+   PR description keeps the story. Narrative never enters STATUS or ARCHITECTURE.
 4. **Done = seen working.** Author pass on a local stack, merger pass on the live one,
    throwaway identities, both sides of every permission boundary, cleanup on failure too.
 5. **A truncation marker means trim, never raise the budget.**
 6. **Headings are an API.** The hook anchors on `## Active work`, `## Milestones`,
-   `## Current status`, `## Worklog index`, `## Invariants`, `## Stack` and the DECISIONS
+   `## Current status` (the last section), `## Invariants`, `## Stack` and the DECISIONS
    `## YYYY-MM-DD — title (author)` format. `ve-check.sh` fails if they drift.
 
 ## Things learned the hard way (already baked in)
@@ -111,10 +110,17 @@ Code session should show five `===` sections.
 - Decision titles that bundle three decisions in one line stop fitting the inventory.
   One decision per entry, ≤ 120 chars.
 - Owner blocks in STATUS grow into 40 KB novels unless something says stop. `ve-check.sh`
-  warns at 40 lines per block and 20 KB per file; the hook injects only each block's head.
+  warns at 40 lines per block and 16 KB per file; the hook injects only each block's head.
 - Nothing an owner writes fits a 2.8 KB section whole, so "inject the owner blocks" became
   "inject every owner's first ~400 bytes" — and a first line longer than the cap is cut at a
   space, never dropped.
+- Per-session worklogs, a STATUS archive and an ever-growing DECISIONS file turned ~55% of
+  commits into docs commits, and almost nothing read them back. A third audit froze them: the
+  PR description is now the session record, milestone rows older than 14 days are deleted
+  (git keeps them), and DECISIONS takes only answers that aren't visible in the code or PR.
+- A checkout behind `origin/main` injected an old STATUS as if it were current — a session
+  was told a live feature had "no code yet". The hook now warns when `origin/main` has newer
+  STATUS commits (local refs only: as fresh as your last fetch).
 - A 100-entry DECISIONS file is unreadable as a title list. The index (area, status, one-line
   summary) is what the hook shows, and the one place a reversal is recorded.
 

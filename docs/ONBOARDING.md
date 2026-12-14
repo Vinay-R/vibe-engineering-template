@@ -20,7 +20,8 @@
 2. **Branch + PR.** Never push to `main` directly.
 3. **Verify before you call it done** — the `live-e2e-verify` skill: author pass locally,
    merger pass on the live stack.
-4. **Log the session** per the `worklog` skill; promote decisions to DECISIONS.md.
+4. **Close the session** per the `session-close` skill: update STATUS, promote durable facts,
+   and write the PR description as the session record.
 5. Never commit `.env*` files with values; secrets are server-only.
 
 ## Agent tooling (Claude Code, Codex, others)

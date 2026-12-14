@@ -17,8 +17,8 @@
 # may be a subdirectory. Never creates files; always exits 0 (fail-open).
 #
 # Section anchors (headings the extraction depends on — scripts/ve-check.sh verifies them):
-#   STATUS.md          "## Active work" … "## Milestones" … "## Current status" … "## Worklog index",
-#                      "### Shared / project-wide" then one "### @<owner>" block per owner
+#   STATUS.md          "## Active work" … "## Milestones" … "## Current status" (the LAST "## " section —
+#                      it runs to end of file), "### Shared / project-wide" then one "### @<owner>" block per owner
 #   ARCHITECTURE.md    "## Invariants" … "## Stack"
 #   decisions/INDEX.md one "| YYYY-MM-DD | area | status | summary | file |" row per entry, newest first
 
@@ -68,11 +68,24 @@ $body"
   used=$((used + n + 2))
 }
 
+# ---- Freshness (local refs only — no network, so it is only as fresh as the last fetch) ---
+# A checkout behind origin/main injects an old STATUS as if it were current (a session was
+# once told a feature had "no code yet" while it was live in prod). Count only commits
+# that touch STATUS.md, so a feature-branch worktree that is merely behind main stays quiet.
+s_stale=""
+if command -v git >/dev/null 2>&1 && git rev-parse --verify -q origin/main >/dev/null 2>&1; then
+  behind=$(git rev-list --count HEAD..origin/main -- "$VE/STATUS.md" 2>/dev/null); behind=${behind:-0}
+  if [ "$behind" -gt 0 ] 2>/dev/null; then
+    s_stale="[STALE CHECKOUT: origin/main has $behind newer commit(s) to $VE/STATUS.md than this checkout — Active work / Current status below may be out of date. Pull, or read: git show \"origin/main:$VE/STATUS.md\"]
+"
+    used=$((used + ${#s_stale} + 1))
+  fi
+fi
+
 # ---- Priority order (what gets budget first) --------------------------------------------
-emit "Session protocol (details: worklog skill)" 700 "the worklog skill" <<'TXT'
+emit "Session protocol (details: session-close skill)" 700 "the session-close skill" <<'TXT'
 1. Real work? Claim it first: add a row to STATUS.md Active work.
-2. Start the worklog file (YYYY-MM-DD-<author>-<slug>.md) when work begins — not for Q&A-only sessions.
-3. Session end: update STATUS (your rows/block only); promote durable facts to ARCHITECTURE / architecture/<area>.md / DECISIONS + a decisions/INDEX.md row / skills; run scripts/ve-check.sh.
+2. Session end / PR: update STATUS (your rows/block only); promote durable facts to ARCHITECTURE / architecture/<area>.md / DECISIONS + a decisions/INDEX.md row / skills; the PR description is the session record (no worklog); run scripts/ve-check.sh.
 Not injected: STATUS Milestones + owner-block tails; the ARCHITECTURE map + architecture/<area>.md (read yours before code work); the full decisions index + bodies.
 Resumed/compacted session? `.claude/hooks/session-start.sh --print` (session-context skill).
 TXT
@@ -90,7 +103,7 @@ s_invariants="$EMIT"
 # block (cut at a space, so multibyte text stays intact) with a marker — every owner's headline
 # reaches every session.
 emit "$VE/STATUS.md § Current status → immediate next (Shared block whole; each owner block's first ${OWNER_HEAD} B — open STATUS.md for the rest)" 2800 "$VE/STATUS.md" \
-  < <(sed -n '/^## Current status/,/^## Worklog index/p' "$VE/STATUS.md" 2>/dev/null | sed '1d;$d' | sed '/^$/N;/^\n$/D' \
+  < <(sed -n '/^## Current status/,$p' "$VE/STATUS.md" 2>/dev/null | sed '1d' | sed '/^$/N;/^\n$/D' \
       | awk -v cap="$OWNER_HEAD" '
           function flush() {
             if (!inown || text == "") return
@@ -121,7 +134,7 @@ s_decisions="$EMIT"
 # ---- Reading order ----------------------------------------------------------------------
 # Backstop derived from BUDGET (accounting already bounds output at ~BUDGET; the +200
 # covers joins). Both stay inside the measured inline band (9,000 inlined, 10,200 spilled).
-ctx="$(printf '%s\n%s\n%s\n%s\n%s' "$s_active" "$s_current" "$s_invariants" "$s_decisions" "$s_protocol" | head -c $((BUDGET + 200)))"
+ctx="$(printf '%s%s\n%s\n%s\n%s\n%s' "$s_stale" "$s_active" "$s_current" "$s_invariants" "$s_decisions" "$s_protocol" | head -c $((BUDGET + 200)))"
 
 if [ "$MODE" = "print" ]; then
   printf '%s\n' "$ctx"

@@ -45,7 +45,7 @@ Write a script in the session scratchpad (never committed):
 
 ## Gotchas that bite during verification
 
-<!-- Promote here from worklogs the moment a trap bites twice. Keep each to 2–3 lines with
+<!-- Promote here (from PR Surprises) the moment a trap bites twice. Keep each to 2–3 lines with
      the date. Typical residents: client-SDK calls that behave differently stateless vs
      stateful; model/provider access ≠ having a key; empty-string env vars treated as unset;
      scheduled jobs that no-op locally and must be driven by hand; analytics events that

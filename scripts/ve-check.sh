@@ -4,7 +4,7 @@
 #   scripts/ve-check.sh <repo>     — check another checkout
 # Checks: hook anchors present, hook output size + truncation, size budgets, section sizes,
 # DECISIONS title length (new entries) + duplicates + newest-first, decisions/INDEX.md
-# coverage, architecture/ pointers, worklog length + index coverage, unresolved
+# coverage, DECISIONS roll size, architecture/ pointers, unresolved
 # {{PLACEHOLDERS}}, broken relative links, machine-local paths.
 
 ROOT="${1:-$(cd "$(dirname "$0")/.." && pwd -P)}"
@@ -19,13 +19,14 @@ ok()   { echo "ok     $*"; }
 size() { LC_ALL=C wc -c < "$1" | tr -d ' '; }
 
 # --- files + anchors ------------------------------------------------------------------
-for f in "$VE/STATUS.md" "$VE/ARCHITECTURE.md" "$VE/DECISIONS.md" "$VE/worklogs/INDEX.md" "$HOOK" AGENTS.md; do
+for f in "$VE/STATUS.md" "$VE/ARCHITECTURE.md" "$VE/DECISIONS.md" "$HOOK" AGENTS.md; do
   [ -e "$f" ] || err "missing $f"
 done
 [ -e CLAUDE.md ] && ! grep -q '^@AGENTS.md' CLAUDE.md && warn "CLAUDE.md does not import AGENTS.md (@AGENTS.md)"
-for a in "## Active work" "## Milestones" "## Current status" "## Worklog index"; do
+for a in "## Active work" "## Milestones" "## Current status"; do
   grep -q "^$a" "$VE/STATUS.md" 2>/dev/null || err "STATUS.md lacks hook anchor '$a'"
 done
+[ "$(grep '^## ' "$VE/STATUS.md" | tail -1 | cut -c1-17)" = "## Current status" ] || err "STATUS.md: '## Current status' must be the last '## ' section (the hook reads it to end of file)"
 for a in "## Invariants" "## Stack"; do
   grep -q "^$a" "$VE/ARCHITECTURE.md" 2>/dev/null || err "ARCHITECTURE.md lacks hook anchor '$a'"
 done
@@ -51,20 +52,21 @@ if [ -x "$HOOK" ]; then
 fi
 
 # --- size budgets ---------------------------------------------------------------------
-s=$(size "$VE/STATUS.md");       [ "$s" -le 20000 ] && ok "STATUS.md $s bytes" || warn "STATUS.md is $s bytes (budget 20 KB) — roll milestones/owner history into STATUS-archive.md"
+s=$(size "$VE/STATUS.md");       [ "$s" -le 16000 ] && ok "STATUS.md $s bytes" || warn "STATUS.md is $s bytes (budget 16 KB) — delete milestone rows older than 14 days, rewrite owner blocks (session-close skill)"
+s=$(size "$VE/DECISIONS.md");    [ "$s" -le 100000 ] && ok "DECISIONS.md $s bytes" || warn "DECISIONS.md is $s bytes (roll rule 100 KB) — move the oldest month to decisions/archive-YYYY-MM.md and repoint its INDEX rows"
 s=$(size AGENTS.md);             [ "$s" -le 6000 ]  && ok "AGENTS.md $s bytes" || warn "AGENTS.md is $s bytes (budget 6 KB) — it is read on every session"
 s=$(size "$VE/ARCHITECTURE.md"); [ "$s" -le 30000 ] && ok "ARCHITECTURE.md $s bytes" || warn "ARCHITECTURE.md is $s bytes (budget 30 KB) — move detail to architecture/<area>.md"
 inv=$(sed -n '/^## Invariants/,/^## Stack/p' "$VE/ARCHITECTURE.md" | LC_ALL=C wc -c | tr -d ' ')
 [ "$inv" -le 3000 ] && ok "ARCHITECTURE invariants $inv bytes" || warn "ARCHITECTURE invariants are $inv bytes; the hook caps them at 3000 — later invariants are cut"
-sed -n '/^## Current status/,/^## Worklog index/p' "$VE/STATUS.md" | awk '
+sed -n '/^## Current status/,$p' "$VE/STATUS.md" | awk '
   /^### / {if (name) printf "%s\t%d\n", name, n; name=substr($0,5); n=0; next}
   {n++}
   END {if (name) printf "%s\t%d\n", name, n}
 ' | while IFS=$'\t' read -r name n; do
-  [ "$n" -le 40 ] && ok "Current status block '$name': $n lines" || warn "Current status block '$name' is $n lines (target ≤ 40) — narrative belongs in worklogs / STATUS-archive.md"
+  [ "$n" -le 40 ] && ok "Current status block '$name': $n lines" || warn "Current status block '$name' is $n lines (target ≤ 40) — rewrite it; history belongs in the PR and git"
 done
-grep -n '^## ' "$VE/ARCHITECTURE.md" | awk -F: 'NR>1{printf "%s\t%d\n", prev, $1-p} {p=$1; prev=$2}' | while IFS=$'\t' read -r name n; do
-  [ "$n" -le 120 ] || warn "ARCHITECTURE section '$name' is $n lines (rule: split past ~100 into architecture/<section>.md)"
+{ grep -n '^## ' "$VE/ARCHITECTURE.md"; echo "$(($(wc -l < "$VE/ARCHITECTURE.md") + 1)):END"; } | awk -F: 'NR>1{printf "%s\t%d\n", prev, $1-p} {p=$1; prev=$2}' | while IFS=$'\t' read -r name n; do
+  [ "$n" -le 120 ] || warn "ARCHITECTURE section '$name' is $n lines (map sections are ~40-line summaries; split past ~120 into architecture/<section>.md)"
 done
 # architecture/ pointers resolve
 grep -o 'architecture/[a-z0-9-]*\.md' "$VE/ARCHITECTURE.md" | sort -u | while read -r f; do
@@ -79,6 +81,8 @@ dups=$(printf '%s\n' "$all_titles" | sort | uniq -d | grep -c . || true)
 [ "$dups" -eq 0 ] || err "DECISIONS: $dups duplicated title(s): $(printf '%s\n' "$all_titles" | sort | uniq -d | head -1)"
 first=$(grep -m1 '^## [0-9]' "$VE/DECISIONS.md" | cut -c4-13); last=$(grep '^## [0-9]' "$VE/DECISIONS.md" | tail -1 | cut -c4-13)
 [ -z "$first" ] || [ "$first" \> "$last" ] || [ "$first" = "$last" ] || warn "DECISIONS: first entry ($first) is older than last ($last) — entries must be newest first"
+# newest entries must be in date order pairwise (older out-of-order steps are inherited history; new ones are a mistake)
+grep '^## [0-9]' "$VE/DECISIONS.md" | head -6 | cut -c4-13 | awk 'NR>1 && $0 > prev {bad=1} {prev=$0} END {exit bad}' || warn "DECISIONS: a newer entry sits below an older one among the newest 6 — add new entries at the top"
 if [ -e "$VE/decisions/INDEX.md" ]; then
   entries=$(printf '%s\n' "$all_titles" | grep -c .)
   rows=$(grep -cE '^\| (20[0-9]{2}-|\{\{DATE)' "$VE/decisions/INDEX.md")
@@ -88,22 +92,12 @@ if [ -e "$VE/decisions/INDEX.md" ]; then
   grep -q '^| 20' "$VE/decisions/INDEX.md" && [ "$(grep -m1 '^| 20' "$VE/decisions/INDEX.md" | cut -c3-12)" \< "$(grep '^| 20' "$VE/decisions/INDEX.md" | tail -1 | cut -c3-12)" ] && warn "decisions/INDEX.md is not newest first"
 fi
 
-# --- worklogs -------------------------------------------------------------------------
-for w in "$VE"/worklogs/20*.md; do
-  [ -e "$w" ] || continue
-  base=$(basename "$w")
-  n=$(wc -l < "$w" | tr -d ' ')
-  [ "$n" -le 100 ] || warn "worklog $base is $n lines (hard cap 100)"
-  grep -q "$base" "$VE/worklogs/INDEX.md" || warn "worklog $base has no line in worklogs/INDEX.md"
-  echo "$base" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9]+-[a-z0-9-]+\.md$' || warn "worklog $base does not match YYYY-MM-DD-<author>-<slug>.md"
-done
-
 # --- placeholders, machine-local paths, links ------------------------------------------
 ph=$(grep -rlE '\{\{[^}]{1,80}\}\}' "$VE" AGENTS.md docs .claude/skills 2>/dev/null | wc -l | tr -d ' ')
 [ "$ph" -eq 0 ] && ok "no unresolved {{placeholders}}" || warn "$ph file(s) still contain {{placeholders}}: $(grep -rlE '\{\{[^}]{1,80}\}\}' "$VE" AGENTS.md docs .claude/skills 2>/dev/null | head -3 | tr '\n' ' ')"
 ml=$(grep -rn -E '~/\.claude/|/Users/[a-z]+/|/home/[a-z]+/' "$VE/STATUS.md" "$VE/ARCHITECTURE.md" "$VE/DECISIONS.md" "$VE"/architecture "$VE"/decisions AGENTS.md .claude/hooks .codex 2>/dev/null | wc -l | tr -d ' ')
 [ "$ml" -eq 0 ] && ok "no machine-local paths in always-read docs" || warn "$ml machine-local path reference(s) (~/.claude/…, /Users/…) in always-read docs or hook wiring — collaborators cannot open them"
-for f in "$VE/STATUS.md" "$VE/STATUS-archive.md" "$VE/ARCHITECTURE.md" "$VE/worklogs/INDEX.md" "$VE"/architecture/*.md "$VE"/decisions/*.md; do
+for f in "$VE/STATUS.md" "$VE/ARCHITECTURE.md" "$VE"/architecture/*.md "$VE"/decisions/*.md; do
   [ -e "$f" ] || continue
   dir=$(dirname "$f")
   grep -o '](\([^)#]*\.md\))' "$f" | sed 's/^](//; s/)$//' | sort -u | while read -r link; do

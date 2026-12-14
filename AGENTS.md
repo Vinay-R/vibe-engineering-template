@@ -7,19 +7,18 @@
 **Auto-injected at session start** (SessionStart hook, 9 KB budget): session protocol,
 STATUS.md *Active work* + *Current status* (the latter may be truncated), ARCHITECTURE
 invariants, the newest `decisions/INDEX.md` rows — don't re-read those.
-STATUS *Milestones* and the worklog index are **not** injected; open STATUS.md for them.
+STATUS *Milestones* are **not** injected; open STATUS.md for them.
 Resumed or compacted session (no hook fired)? Use the `session-context` skill.
 **Read before structural/code work:** the full `Vibe Engineering/ARCHITECTURE.md`
 (layout + conventions + gotchas).
 **Decisions + rationale:** `Vibe Engineering/DECISIONS.md` — check before re-deciding anything.
-**History:** `Vibe Engineering/worklogs/` — dated per-session files; read on demand only.
-At session end, log the session per the `worklog` skill.
+**History:** PR descriptions and git. At session end follow the `session-close` skill.
 **New to the repo?** `docs/ONBOARDING.md` — local setup, access model, workflow.
 
 ## Hard rules
 
 - **Never push without explicit user go-ahead.** Commit locally, one commit per phase.
-  (Sole exception once >1 collaborator: STATUS-only claim/release commits — `worklog` skill.)
+  (Sole exception once >1 collaborator: STATUS-only claim/release commits — `session-close` skill.)
 - **Claim work before starting it:** add a row to STATUS.md's Active work table
   (owner, claimed date, branch, what). Don't work on something another row claims.
 - Nothing is "done" until verified per the `live-e2e-verify` skill: **author pass** on your

@@ -2,13 +2,13 @@
 
 > Current state + next steps. Structural map: [ARCHITECTURE.md](ARCHITECTURE.md).
 > Decisions + rationale: [DECISIONS.md](DECISIONS.md) — check before re-deciding anything.
-> Session history: [worklogs/](worklogs/) (dated files; recent index below, full index in
-> [worklogs/INDEX.md](worklogs/INDEX.md) — read on demand only).
-> Update at every session end per the `worklog` skill; **rewrite, don't append** — but only
-> ever rewrite your own owner-block and rows. On merge conflict, rewrite the merged truth.
-> **Size budget: ≤ 20 KB; owner blocks ≤ 40 lines; milestone rows ≤ ~300 bytes.** The hook
+> Session history lives in PR descriptions and git, not here.
+> Update at every session end per the `session-close` skill; **rewrite, don't append** — but
+> only ever rewrite your own owner-block and rows. On merge conflict, rewrite the merged truth.
+> **Size budget: ≤ 16 KB; owner blocks ≤ 40 lines; milestone rows ≤ ~300 bytes.** The hook
 > injects *Active work* whole and the head of every owner block; a `[... truncated ...]` marker
-> in a fresh session means trim (roll rows and history into `STATUS-archive.md`), never raise.
+> in a fresh session means trim (delete old milestone rows, rewrite blocks), never raise.
+> `## Current status` must stay the last `## ` section — the hook reads it to end of file.
 
 ## Mission
 
@@ -19,7 +19,7 @@
 > Coordination point. Claim = add a row (and, once this repo has >1 collaborator, push it
 > as a STATUS-only `status: claim` commit — solo, a local commit suffices). Release = delete
 > your row and record the outcome + evidence in the milestone table. Any collaborator may
-> reap a row >7 days stale with no branch activity (note it in your worklog).
+> reap a row >7 days stale with no branch activity (say so in your PR).
 
 | Owner | Claimed | Branch | What | State / blocker |
 |---|---|---|---|---|
@@ -27,15 +27,14 @@
 
 ## Milestones
 
-> Active + recently-shipped rows only; **Verified** = evidence + worklog link, ~1 line.
-> Shipped milestones two-or-more milestones old collapse into the roll-up below.
+> Active + recently-shipped rows only; **Verified** = evidence + PR link, ~1 line.
+> Delete rows older than 14 days (git keeps them); fold them into the roll-up's one clause.
 
 | # | Phase | Status | Verified |
 |---|---|---|---|
 | 0 | Context system installed | 🟡 | — |
 
-**Shipped roll-up:** (none yet — when rows age out of the table, summarize them here in one
-paragraph with worklog links.)
+**Shipped roll-up:** (none yet — when rows age out of the table, add one clause each here.)
 
 ## Current status → immediate next
 
@@ -46,9 +45,4 @@ collaborator must know this week. Rewrite when project-wide truth changes; never
 
 ### @{{OWNER}}
 
-What I'm on, what's blocked, what's next. ≤ ~25 lines; detail goes in the worklog.
-
-## Worklog index (recent — full index: [worklogs/INDEX.md](worklogs/INDEX.md))
-
-| Date | File | What |
-|---|---|---|
+What I'm on, what's blocked, what's next. ≤ ~25 lines; detail goes in the PR.

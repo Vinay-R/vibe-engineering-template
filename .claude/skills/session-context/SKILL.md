@@ -14,9 +14,10 @@ reload the same 9 KB extraction by hand:
 ```
 
 Read the output as if it had been injected: claim before working, don't re-decide anything
-in the decision inventory, read the full ARCHITECTURE before structural work.
+in the decision inventory, and before structural/code work read `Vibe Engineering/ARCHITECTURE.md`
+(the map) plus the `architecture/<area>.md` file for the area you touch.
 
 After editing `STATUS.md`, `ARCHITECTURE.md` or `DECISIONS.md`, run the same command to see
 what the next session will get. A `[... truncated at N bytes …]` marker means the source
-section has outgrown its share: trim it per the file's own roll-up rules (worklog skill),
+section has outgrown its share: trim it per the file's own roll-up rules (`session-close` skill),
 never raise the budget. `scripts/ve-check.sh` runs the structural checks.
